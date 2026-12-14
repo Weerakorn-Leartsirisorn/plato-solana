@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test src/lib/holdings.test.ts"
+    "test": "tsx --test src/lib/holdings.test.ts src/lib/market.test.ts"
   },
   "dependencies": {
     "@solana/wallet-adapter-base": "^0.9.28",
