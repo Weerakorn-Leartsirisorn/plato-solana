@@ -1,26 +1,41 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #14110e;
+  --foreground: #f3ead7;
+  --muted: #b7ab99;
+  --accent: #e7c27a;
+  --panel: #221c17;
+  --line: #3a3228;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-panel: var(--panel);
+  --color-line: var(--line);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+}
+
+.wallet-adapter-button.wallet-adapter-button-trigger {
+  background: var(--accent);
+  color: #1c140c;
+  border-radius: 0.5rem;
+  font-family: inherit;
+  height: 44px;
+  line-height: 44px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+
+.wallet-adapter-button.wallet-adapter-button-trigger:not([disabled]):hover {
+  background: #f0d08a;
 }
