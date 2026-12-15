@@ -10,8 +10,8 @@ const labels = {
   "copy-address": "Copy address",
   copied: "Copied",
   disconnect: "Disconnect",
-  "has-wallet": "Connect Wallet",
-  "no-wallet": "Connect Wallet",
+  "has-wallet": "Connect wallet",
+  "no-wallet": "Connect wallet",
 };
 
 export function ConnectWalletButton() {

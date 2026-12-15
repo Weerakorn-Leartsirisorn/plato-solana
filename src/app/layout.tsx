@@ -1,16 +1,14 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Alegreya } from "next/font/google";
 import { Providers } from "./providers";
-import "./globals.css";
+import "./plato.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const alegreya = Alegreya({
+  weight: ["400", "700", "800"],
+  style: ["normal", "italic"],
   subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-alegreya",
 });
 
 export const metadata: Metadata = {
@@ -22,9 +20,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${alegreya.variable} ${alegreya.className} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col font-sans">
+      <body className={alegreya.className}>
         <Providers>{children}</Providers>
       </body>
     </html>

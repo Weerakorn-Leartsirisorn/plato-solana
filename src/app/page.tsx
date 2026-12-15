@@ -3,14 +3,16 @@
 // Home screen: paste an address or connect Phantom, then show that wallet's tokens.
 
 import dynamic from "next/dynamic";
+import Image from "next/image";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { SceneEffects } from "@/components/SceneEffects";
 import { isHoldingList, type Holding } from "@/lib/holdings";
 import { isMarketQuoteList, tokenRows, type MarketQuote, type TokenRow } from "@/lib/market";
 
 const ConnectWalletButton = dynamic(
   () => import("@/components/connect-wallet-button").then((mod) => mod.ConnectWalletButton),
-  { ssr: false, loading: () => <div className="h-11 w-40 rounded-lg bg-panel" /> },
+  { ssr: false, loading: () => <div className="connect-slot" aria-hidden="true" /> },
 );
 
 function shortMint(mint: string): string {
@@ -32,10 +34,16 @@ function formatUsd(value: number | null): string {
   })}`;
 }
 
-function formatChange(value: number | null): string {
-  if (value === null) return "—";
-  const sign = value > 0 ? "+" : "";
-  return `${sign}${value.toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
+function shadowTotal(rows: TokenRow[]): number | null {
+  const valued = rows.filter((row) => row.shadowValue !== null);
+  if (valued.length === 0) return null;
+  return valued.reduce((sum, row) => sum + (row.shadowValue ?? 0), 0);
+}
+
+function truthWidth(real: number | null, shadow: number | null): string {
+  if (real === null || shadow === null || shadow === 0) return "0%";
+  const pct = Math.min(100, Math.max(0, (real / shadow) * 100));
+  return `${pct}%`;
 }
 
 type ScanResult =
@@ -166,102 +174,147 @@ export default function HomePage() {
   }, [showResult, walletAddress]);
 
   const rows: TokenRow[] | null = holdings && quotes ? tokenRows(holdings, quotes) : null;
+  const shownShadow = rows ? shadowTotal(rows) : null;
+
+  const scanned = rows !== null && scannedAddress !== null;
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8 px-6 py-12">
-      <header className="flex flex-col gap-2">
-        <h1 className="text-3xl font-semibold tracking-tight">Plato</h1>
-        <p className="max-w-xl text-muted">
-          Shadow value is the token amount times the CoinGecko price. Real sale value comes next.
-        </p>
-      </header>
+    <>
+      <SceneEffects />
+      <div className="ui">
+        <header>
+          <ConnectWalletButton />
+        </header>
 
-      <form
-        className="flex flex-col gap-3 sm:flex-row sm:items-end"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void scan(address);
-        }}
-      >
-        <label className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="text-sm text-muted">Wallet address</span>
-          <input
-            value={address}
-            onChange={(event) => setAddress(event.target.value)}
-            placeholder="Paste a Solana address"
-            spellCheck={false}
-            autoCapitalize="off"
-            autoCorrect="off"
-            className="h-11 w-full rounded-lg border border-line bg-panel px-3 font-mono text-sm outline-none focus:border-accent"
-          />
-        </label>
-        <button
-          type="submit"
-          disabled={loading}
-          className="h-11 rounded-lg bg-accent px-4 text-sm font-semibold text-[#1c140c] disabled:opacity-60"
-        >
-          {loading ? "Scanning…" : "Scan"}
-        </button>
-        <ConnectWalletButton />
-      </form>
-
-      {error ? <p className="text-sm text-[#e7a08a]">{error}</p> : null}
-
-      {rows && scannedAddress ? (
-        <section className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1">
-            <h2 className="text-lg font-semibold">
-              {rows.length} {rows.length === 1 ? "token" : "tokens"}
-            </h2>
-            <p className="truncate font-mono text-xs text-muted" title={scannedAddress}>
-              {scannedAddress}
-            </p>
-          </div>
-          {rows.length === 0 ? (
-            <p className="text-sm text-muted">No tokens with a balance.</p>
-          ) : (
-            <div className="max-h-[32rem] overflow-auto rounded-lg border border-line">
-              <table className="w-full min-w-[40rem] text-left text-sm">
-                <thead className="sticky top-0 bg-panel text-muted">
-                  <tr className="border-b border-line">
-                    <th className="px-3 py-2 font-medium">Token</th>
-                    <th className="px-3 py-2 text-right font-medium">Amount</th>
-                    <th className="px-3 py-2 text-right font-medium">Price</th>
-                    <th className="px-3 py-2 text-right font-medium">Shadow value</th>
-                    <th className="px-3 py-2 text-right font-medium">Liquidity</th>
-                    <th className="px-3 py-2 text-right font-medium">24h change</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => (
-                    <tr key={row.mint} className="border-b border-line last:border-b-0">
-                      <td className="px-3 py-2" title={row.mint}>
-                        <div>{row.known ? (row.name ?? row.symbol ?? "Unknown") : "Unknown"}</div>
-                        <div className="font-mono text-xs text-muted">
-                          {row.known && row.symbol ? row.symbol : shortMint(row.mint)}
-                        </div>
-                      </td>
-                      <td className="px-3 py-2 text-right font-mono">{formatAmount(row.amount)}</td>
-                      <td className="px-3 py-2 text-right font-mono">{formatUsd(row.priceUsd)}</td>
-                      <td className="px-3 py-2 text-right font-mono">{formatUsd(row.shadowValue)}</td>
-                      <td className="px-3 py-2 text-right font-mono">{formatUsd(row.liquidityUsd)}</td>
-                      <td
-                        className={`px-3 py-2 text-right font-mono ${
-                          row.change24h === null ? "" : row.change24h < 0 ? "text-[#e7a08a]" : "text-accent"
-                        }`}
-                      >
-                        {formatChange(row.change24h)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+        <main>
+          <section className="hero">
+            <div className="title-wrap">
+              <div className="title-shadow" aria-hidden="true">
+                <span className="title-logo title-logo-shadow" />
+                <span>Plato</span>
+              </div>
+              <span className="title-logo-glow">
+                <span className="title-logo" aria-hidden="true" />
+              </span>
+              <h1 className="title">Plato</h1>
             </div>
-          )}
-          <p className="text-xs text-muted">SPL tokens, including Token-2022. Native SOL is not listed yet.</p>
-        </section>
-      ) : null}
-      <footer className="text-xs text-muted">Data by Coingecko API</footer>
-    </main>
+            <p className="tagline">
+              Your wallet shows shadows.
+              <br />
+              Plato shows what&apos;s <b>real</b>.
+            </p>
+            <form
+              className="ask"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void scan(address);
+              }}
+            >
+              <div className="ask-inner">
+                <input
+                  value={address}
+                  onChange={(event) => setAddress(event.target.value)}
+                  placeholder="Paste a Solana address"
+                  aria-label="Wallet address"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+                <button className="btn-gold" type="submit" disabled={loading}>
+                  Appraise
+                </button>
+              </div>
+            </form>
+            <p className="hint">Move your light across the cave. The shadow follows.</p>
+            {error ? <p className="hint" style={{ color: "var(--seal)" }}>{error}</p> : null}
+          </section>
+
+          <section className="stage" aria-label="Appraisal">
+            <div className="float">
+              <article className="tablet">
+                <i className="c tl" />
+                <i className="c tr" />
+                <i className="c bl" />
+                <i className="c br" />
+                <div className="z1 t-title">{scanned ? "Appraisal" : "How an appraisal reads"}</div>
+
+                {scanned ? (
+                  rows.length === 0 ? (
+                    <p className="hint">No tokens with a balance.</p>
+                  ) : (
+                    <div>
+                      <p className="z2 summary">
+                        Your wallet shows <span className="shadow">{formatUsd(shownShadow)}</span>. Right now, it would
+                        sell for <span className="real">{formatUsd(null)}</span>.
+                      </p>
+                      <div className="z1 list">
+                        {rows.map((row) => (
+                          <div className="row" key={row.mint} title={row.mint}>
+                            <div className="nm">
+                              {row.known ? (row.name ?? row.symbol ?? "Unidentified item") : "Unidentified item"}
+                              <small>
+                                {row.known && row.symbol ? row.symbol : shortMint(row.mint)} · {formatAmount(row.amount)}
+                              </small>
+                            </div>
+                            <div className="n">
+                              <span className="shadow">{formatUsd(row.shadowValue)}</span>
+                            </div>
+                            <div className="n">
+                              <span className="real">{formatUsd(null)}</span>
+                            </div>
+                            <div />
+                            <div className="meta">
+                              <div className="bar" role="img" aria-label="Truth">
+                                <span style={{ width: truthWidth(null, row.shadowValue) }} />
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )
+                ) : (
+                  <div>
+                    <div className="z1 item-name">
+                      Sample token <small>1,000,000 held</small>
+                    </div>
+                    <div className="vals">
+                      <div className="z1">
+                        <span className="cap">Shadow</span>
+                        <span className="shadow">$340</span>
+                      </div>
+                      <div className="z3">
+                        <span className="cap">Real</span>
+                        <span className="real">$41</span>
+                      </div>
+                    </div>
+                    <div className="z2 truth">
+                      <div className="bar" role="img" aria-label="Real value is 12% of the shadow">
+                        <span style={{ width: "12%" }} />
+                      </div>
+                      <span className="pct">88% illusion</span>
+                      <span className="tag parts">Sell in parts</span>
+                    </div>
+                  </div>
+                )}
+              </article>
+            </div>
+          </section>
+        </main>
+
+        <footer>
+          <div className="partners">
+            <span className="powered">Powered by</span>
+            <a className="logo-link" href="https://solana.com" target="_blank" rel="noopener">
+              <Image src="/logos/solana.png" alt="Solana" width={1200} height={1200} />
+            </a>
+            <span className="logo-divider" aria-hidden="true" />
+            <a className="logo-link" href="https://www.coingecko.com" target="_blank" rel="noopener">
+              <Image src="/logos/coingecko.png" alt="CoinGecko" width={200} height={200} />
+            </a>
+          </div>
+          <div>Data by Coingecko API · Quotes are estimates and may change before you sign.</div>
+        </footer>
+      </div>
+    </>
   );
 }

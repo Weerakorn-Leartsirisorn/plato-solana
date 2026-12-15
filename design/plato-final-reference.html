@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plato — design reference (no image)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --gold:#E8BE6E; --gold-hi:#FFE3A3; --gold-deep:#9A6A2A;
+  --night:#0E0A16; --violet:#7B4DD8;
+  --text:#F4E9D2; --muted:#C9B89A; --real:#5FE3B5; --seal:#FF7A6B;
+  --px:0; --py:0;            /* pointer, -1..1 */
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font-family:Alegreya,Georgia,serif; color:var(--text); background:var(--night); overflow-x:hidden;
+  font-variant-numeric:lining-nums tabular-nums}
+
+/* ================= SCENE: 4 depth layers, each moves a different amount = 3D parallax ================= */
+.scene{position:fixed; inset:-40px; z-index:0; pointer-events:none}
+.layer{position:absolute; inset:0}
+.bg{ /* painted with CSS only: night sky, violet nebula, warm glow where the light comes from */
+  background:
+    radial-gradient(ellipse 38% 30% at 30% 8%, rgba(255,196,110,.30), transparent 70%),
+    radial-gradient(ellipse 30% 40% at 78% 30%, rgba(140,80,220,.30), transparent 70%),
+    radial-gradient(ellipse 45% 30% at 60% 70%, rgba(90,50,160,.28), transparent 70%),
+    radial-gradient(ellipse 60% 35% at 20% 95%, rgba(201,140,60,.22), transparent 70%),
+    linear-gradient(180deg,#0B0714 0%,#150D24 45%,#1E1226 75%,#120B10 100%);
+  transform:translate3d(calc(var(--px)*-14px),calc(var(--py)*-10px),0) scale(1.06);
+  animation:breathe 28s ease-in-out infinite alternate;
+}
+/* two star fields at different depths */
+.stars{
+  background-image:
+    radial-gradient(1.2px 1.2px at 20px 30px,#fff,transparent),
+    radial-gradient(1px 1px at 120px 80px,#ffe9c0,transparent),
+    radial-gradient(1.4px 1.4px at 200px 160px,#fff,transparent),
+    radial-gradient(1px 1px at 60px 190px,#d8c8ff,transparent),
+    radial-gradient(1px 1px at 260px 40px,#fff,transparent);
+  background-size:300px 220px; opacity:.7;
+  -webkit-mask:linear-gradient(180deg,#000 0%,#000 55%,transparent 85%); mask:linear-gradient(180deg,#000 0%,#000 55%,transparent 85%);
+  transform:translate3d(calc(var(--px)*-8px),calc(var(--py)*-6px),0);
+  animation:twinkle 5s ease-in-out infinite alternate;
+}
+.stars.far{background-size:180px 140px; opacity:.4; animation-duration:7s; animation-delay:-2s;
+  transform:translate3d(calc(var(--px)*-4px),calc(var(--py)*-3px),0)}
+@keyframes twinkle{from{opacity:.35} to{opacity:.8}}
+@keyframes breathe{from{scale:1} to{scale:1.07}}
+/* god rays from the top, slowly sweeping */
+.rays{
+  mix-blend-mode:screen; opacity:.45;
+  background:repeating-conic-gradient(from 200deg at 38% -10%, rgba(255,214,140,.0) 0deg, rgba(255,214,140,.20) 3deg, rgba(255,214,140,0) 7deg, rgba(255,214,140,0) 13deg);
+  -webkit-mask:radial-gradient(ellipse 70% 75% at 38% 0%, #000 20%, transparent 75%);
+          mask:radial-gradient(ellipse 70% 75% at 38% 0%, #000 20%, transparent 75%);
+  animation:sway 14s ease-in-out infinite alternate;
+  transform:translate3d(calc(var(--px)*-22px),0,0);
+}
+@keyframes sway{from{rotate:-2deg} to{rotate:2deg}}
+.fog{
+  background:
+    radial-gradient(ellipse 40% 18% at 20% 92%, rgba(190,160,220,.22), transparent 70%),
+    radial-gradient(ellipse 35% 14% at 70% 96%, rgba(230,200,160,.18), transparent 70%),
+    radial-gradient(ellipse 50% 16% at 50% 100%, rgba(150,120,200,.25), transparent 70%);
+  animation:drift 40s linear infinite alternate;
+  transform:translate3d(calc(var(--px)*-34px),calc(var(--py)*-14px),0);
+}
+@keyframes drift{from{translate:-6% 0} to{translate:6% 0}}
+#embers{position:absolute; inset:0; width:100%; height:100%;
+  transform:translate3d(calc(var(--px)*-50px),calc(var(--py)*-24px),0)}
+/* readability: darken only where text sits, keep the art bright elsewhere */
+.shade{background:
+  linear-gradient(90deg, rgba(10,6,18,.78) 0%, rgba(10,6,18,.45) 34%, rgba(10,6,18,0) 58%),
+  radial-gradient(ellipse 120% 90% at 50% 50%, transparent 55%, rgba(5,3,10,.75) 100%)}
+
+/* ================= UI ================= */
+.ui{position:relative; z-index:1; min-height:100%; display:grid; grid-template-rows:auto 1fr auto;
+  padding:28px clamp(20px,4vw,56px)}
+header{display:flex; justify-content:space-between; align-items:center}
+.brand{font-weight:800; font-size:26px; color:var(--gold-hi); text-shadow:0 0 18px rgba(232,190,110,.5)}
+.btn-outline{font:inherit; font-size:17px; color:var(--gold-hi); background:rgba(14,10,22,.45);
+  border:1px solid rgba(232,190,110,.6); padding:10px 20px; border-radius:999px; cursor:pointer;
+  backdrop-filter:blur(8px); transition:box-shadow .2s, background .2s}
+.btn-outline:hover{box-shadow:0 0 24px rgba(232,190,110,.35); background:rgba(40,28,20,.6)}
+
+main{display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr); gap:clamp(24px,4vw,64px); align-items:center; padding:24px 0}
+
+/* ---- hero ---- */
+.hero{max-width:620px}
+.title-wrap{position:relative; display:inline-block}
+.title,.title-shadow{font-weight:800; font-size:clamp(76px,10vw,150px); line-height:.95; letter-spacing:-.01em}
+.title{
+  position:relative;
+  background:linear-gradient(100deg,#B98536 0%,#FFE3A3 22%,#E8BE6E 40%,#FFF4D6 50%,#E8BE6E 60%,#A8742F 100%);
+  background-size:250% 100%; -webkit-background-clip:text; background-clip:text; color:transparent;
+  filter:drop-shadow(0 0 22px rgba(255,200,110,.45)) drop-shadow(0 4px 0 rgba(60,30,5,.8));
+  animation:shine 6s ease-in-out infinite;
+}
+@keyframes shine{0%,100%{background-position:100% 0} 50%{background-position:0% 0}}
+/* the Plato idea stays: the word casts a shadow that moves away from your pointer (you hold the light) */
+.title-shadow{position:absolute; left:0; top:0; color:rgba(0,0,0,.8); filter:blur(4px); pointer-events:none;
+  transform-origin:50% 100%;
+  transform:translate(calc(var(--px)*-60px + 30px), calc(var(--py)*-20px - 8px)) scale(1.25,1.7) skewX(calc(var(--px)*25deg - 15deg));
+  transition:transform .15s linear}
+.tagline{font-size:clamp(20px,2.2vw,28px); line-height:1.3; margin-top:18px; color:var(--text); text-shadow:0 2px 12px rgba(0,0,0,.8)}
+.tagline b{color:var(--gold-hi); font-weight:700}
+
+/* ---- input bar with a living gold edge ---- */
+.ask{position:relative; margin-top:34px; border-radius:18px; padding:1.5px; isolation:isolate}
+.ask::before{content:""; position:absolute; inset:0; border-radius:inherit; z-index:-1;
+  background:conic-gradient(from var(--a,0deg), rgba(232,190,110,.25), #FFE3A3, rgba(232,190,110,.25) 30%, rgba(123,77,216,.5) 55%, rgba(232,190,110,.25) 80%);
+  animation:spin 6s linear infinite}
+@property --a{syntax:'<angle>'; inherits:false; initial-value:0deg}
+@keyframes spin{to{--a:360deg}}
+.ask-inner{display:flex; gap:10px; align-items:center; background:rgba(14,10,22,.78); backdrop-filter:blur(12px);
+  border-radius:17px; padding:10px 10px 10px 22px; box-shadow:0 0 40px rgba(232,190,110,.18), inset 0 0 24px rgba(232,190,110,.08)}
+.ask input{flex:1; min-width:0; font:inherit; font-size:19px; color:var(--text); background:transparent; border:0; outline:0; padding:12px 0}
+.ask input::placeholder{color:#a89878}
+.btn-gold{font:inherit; font-weight:800; font-size:18px; color:#2A1806; cursor:pointer; border:0; border-radius:12px; padding:14px 26px;
+  background:linear-gradient(180deg,#FFE7AE,#E3B262 55%,#B9853A); box-shadow:0 0 0 1px rgba(255,240,200,.6) inset, 0 6px 22px rgba(232,170,80,.45);
+  transition:transform .15s, box-shadow .2s}
+.btn-gold:hover{transform:translateY(-1px); box-shadow:0 0 0 1px rgba(255,240,200,.8) inset, 0 8px 34px rgba(255,190,90,.7)}
+.btn-gold:active{transform:translateY(1px)}
+.btn-gold:focus-visible,.btn-outline:focus-visible,.ask input:focus-visible{outline:2px solid var(--gold-hi); outline-offset:3px}
+.hint{margin-top:12px; font-size:15px; font-style:italic; color:var(--muted)}
+
+/* ---- the 3D tablet ---- */
+.stage{perspective:1100px; display:flex; justify-content:center}
+.float{animation:float 7s ease-in-out infinite; width:100%; display:flex; justify-content:center}
+@keyframes float{0%,100%{translate:0 -6px} 50%{translate:0 8px}}
+.tablet{
+  position:relative; width:min(560px,100%); transform-style:preserve-3d;
+  transform:rotateY(calc(var(--px)*-9deg - 6deg)) rotateX(calc(var(--py)*7deg + 2deg));
+  transition:transform .12s linear;
+  padding:34px 34px 30px; border-radius:22px;
+  background:linear-gradient(160deg,rgba(32,22,44,.86),rgba(14,10,22,.9));
+  backdrop-filter:blur(14px);
+  border:1.5px solid rgba(232,190,110,.75);
+  box-shadow:0 0 0 6px rgba(14,10,22,.55), 0 0 0 7px rgba(232,190,110,.35),
+             0 30px 80px rgba(0,0,0,.6), 0 0 60px rgba(232,190,110,.22), inset 0 0 40px rgba(232,190,110,.08);
+}
+/* corner ornaments */
+.tablet .c{position:absolute; width:14px; height:14px; border:1.5px solid var(--gold-hi); transform:rotate(45deg); background:var(--night);
+  box-shadow:0 0 10px rgba(255,220,150,.8)}
+.c.tl{left:-8px; top:-8px} .c.tr{right:-8px; top:-8px} .c.bl{left:-8px; bottom:-8px} .c.br{right:-8px; bottom:-8px}
+/* moving sheen across the glass */
+.tablet::after{content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+  background:linear-gradient(115deg, transparent 30%, rgba(255,235,190,.10) 45%, transparent 60%);
+  background-size:250% 100%; background-position:calc(50% + var(--px)*40%) 0}
+.z1{transform:translateZ(24px)} .z2{transform:translateZ(48px)} .z3{transform:translateZ(70px)}
+.t-title{font-size:15px; color:var(--muted); font-style:italic; display:flex; align-items:center; gap:12px}
+.t-title::before,.t-title::after{content:""; height:1px; flex:1; background:linear-gradient(90deg,transparent,rgba(232,190,110,.7),transparent)}
+.item-name{margin-top:18px; font-size:22px; font-weight:700}
+.item-name small{font-weight:400; color:var(--muted); font-size:16px; margin-left:8px}
+
+.vals{display:flex; align-items:flex-end; gap:40px; margin:20px 0 22px}
+.vals .cap{display:block; font-size:15px; color:var(--muted); margin-bottom:2px}
+.shadow{display:inline-block; color:#8F7F9F; filter:blur(1.1px); opacity:.85; transform:translate(3px,3px) skewX(-10deg);
+  text-shadow:6px 6px 8px rgba(0,0,0,.6); animation:flicker 3.5s infinite}
+@keyframes flicker{0%,100%{opacity:.85} 47%{opacity:.85} 50%{opacity:.55} 53%{opacity:.8}}
+.real{color:#fff; font-weight:800; text-shadow:0 0 18px rgba(95,227,181,.65), 0 0 2px var(--real)}
+.vals .shadow{font-size:46px; line-height:1}
+.vals .real{font-size:72px; line-height:1}
+
+.truth{display:flex; align-items:center; gap:14px}
+.bar{flex:1; height:12px; border-radius:99px; background:rgba(255,255,255,.08); border:1px solid rgba(232,190,110,.45); overflow:hidden; position:relative}
+.bar > span{position:absolute; inset:0 auto 0 0; border-radius:99px; background:linear-gradient(90deg,#2BA585,#5FE3B5); box-shadow:0 0 14px rgba(95,227,181,.8)}
+.pct{font-size:16px; color:var(--text); white-space:nowrap}
+.tag{display:inline-block; font-size:15px; padding:4px 12px; border-radius:8px; border:1px solid currentColor; white-space:nowrap; background:rgba(0,0,0,.25)}
+.tag.sell{color:var(--real)} .tag.parts{color:var(--gold-hi)} .tag.keep{color:var(--muted)} .tag.burn{color:var(--seal); font-weight:700}
+
+.summary{margin-top:16px; font-size:22px; line-height:1.35}
+.summary .shadow{font-size:1.1em} .summary .real{font-size:1.25em}
+.list{margin-top:18px; max-height:300px; overflow:auto; padding-right:6px}
+.row{display:grid; grid-template-columns:minmax(0,1fr) 70px 70px 76px; gap:12px; align-items:center; padding:11px 0; border-top:1px solid rgba(232,190,110,.18)}
+.row .nm{font-weight:700; font-size:17px; line-height:1.15} .row .nm small{display:block; font-weight:400; font-size:13px; color:var(--muted)}
+.row .n{text-align:right; font-size:17px}
+.row .real{text-shadow:0 0 10px rgba(95,227,181,.5)}
+.row .shadow,.summary .shadow{color:#B3A3C4; filter:blur(.6px); opacity:1}
+.row .meta{grid-column:1/-1; display:flex; gap:12px; align-items:center}
+.row .bar{height:7px}
+
+footer{display:flex; flex-wrap:wrap; gap:10px 28px; align-items:center; justify-content:space-between; font-size:14px; color:var(--muted)}
+.partners{display:flex; gap:24px; align-items:center}
+.partners span{display:flex; gap:8px; align-items:center}
+.partners img{height:20px}
+.ph{font-style:italic; padding:1px 8px; border:1px dashed rgba(232,190,110,.5); color:var(--gold-hi)}
+
+[hidden]{display:none!important}
+
+@media (max-width:900px){
+  main{grid-template-columns:1fr}
+  .tablet{transform:none}
+  .vals .real{font-size:56px}
+}
+@media (prefers-reduced-motion:reduce){
+  .bg,.stars,.rays,.fog,.title,.float,.ask::before,.shadow{animation:none}
+  #embers{display:none}
+  .tablet{transform:rotateY(-6deg)}
+}
+</style>
+</head>
+<body>
+<div class="scene" aria-hidden="true">
+  <div class="layer bg"></div>
+  <div class="layer stars far"></div>
+  <div class="layer stars"></div>
+  <div class="layer rays"></div>
+  <div class="layer fog"></div>
+  <canvas id="embers"></canvas>
+  <div class="layer shade"></div>
+</div>
+
+<div class="ui">
+  <header>
+    <div class="brand">Plato</div>
+    <button class="btn-outline" type="button">Connect wallet</button>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="title-wrap">
+        <div class="title-shadow" aria-hidden="true">Plato</div>
+        <h1 class="title">Plato</h1>
+      </div>
+      <p class="tagline">Your wallet shows shadows.<br>Plato shows what's <b>real</b>.</p>
+      <form class="ask" onsubmit="event.preventDefault();appraise()">
+        <div class="ask-inner">
+          <input aria-label="Wallet address" placeholder="Paste a Solana address" autocomplete="off" spellcheck="false">
+          <button class="btn-gold" type="submit">Appraise</button>
+        </div>
+      </form>
+      <p class="hint">Move your light across the cave. The shadow follows.</p>
+    </section>
+
+    <section class="stage" aria-label="Appraisal">
+      <div class="float">
+      <article class="tablet" id="tablet">
+        <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
+        <div class="z1 t-title" id="tTitle">How an appraisal reads</div>
+
+        <div id="empty">
+          <div class="z1 item-name">Sample token <small>1,000,000 held</small></div>
+          <div class="vals">
+            <div class="z1"><span class="cap">Shadow</span><span class="shadow">$340</span></div>
+            <div class="z3"><span class="cap">Real</span><span class="real">$41</span></div>
+          </div>
+          <div class="z2 truth">
+            <div class="bar" role="img" aria-label="Real value is 12% of the shadow"><span style="width:12%"></span></div>
+            <span class="pct">88% illusion</span><span class="tag parts">Sell in parts</span>
+          </div>
+        </div>
+
+        <div id="results" hidden>
+          <p class="z2 summary">Your wallet shows <span class="shadow">$1,240</span>. Right now, it would sell for <span class="real">$212</span>.</p>
+          <div class="z1 list">
+            <div class="row"><div class="nm">Smog<small>SMOG · 29,621</small></div><div class="n"><span class="shadow">$918</span></div><div class="n"><span class="real">$201</span></div><div></div>
+              <div class="meta"><div class="bar"><span style="width:22%"></span></div><span class="tag parts">Sell in parts</span></div></div>
+            <div class="row"><div class="nm">Tombili the Fat Cat<small>FATCAT · 115,000</small></div><div class="n"><span class="shadow">$11.40</span></div><div class="n"><span class="real">$10.90</span></div><div></div>
+              <div class="meta"><div class="bar"><span style="width:95%"></span></div><span class="tag sell">Sell</span></div></div>
+            <div class="row"><div class="nm">SORA the Flip AI<small>SORA · 1,054,261</small></div><div class="n"><span class="shadow">$310</span></div><div class="n"><span class="real">$0.02</span></div><div></div>
+              <div class="meta"><div class="bar"><span style="width:0%"></span></div><span class="tag burn">Burn (no buyers)</span></div></div>
+          </div>
+        </div>
+      </article>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="partners">
+      <span>Built on <img src="logos/solana.svg" alt="Solana" onerror="this.outerHTML='<em class=ph>Solana logo</em>'"></span>
+      <span>Data by <img src="logos/coingecko.svg" alt="CoinGecko" onerror="this.outerHTML='<em class=ph>CoinGecko logo</em>'"></span>
+    </div>
+    <div>Data by Coingecko API · Quotes are estimates and may change before you sign.</div>
+  </footer>
+</div>
+
+<script>
+const root=document.documentElement;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function appraise(){
+  document.getElementById('empty').hidden=true;
+  document.getElementById('results').hidden=false;
+  document.getElementById('tTitle').textContent='Appraisal';
+}
+if(location.hash==='#results')appraise();
+
+/* pointer -> --px/--py (-1..1), smoothed */
+let tx=0,ty=0,cx=0,cy=0;
+addEventListener('pointermove',e=>{tx=e.clientX/innerWidth*2-1; ty=e.clientY/innerHeight*2-1},{passive:true});
+function tick(){
+  cx+=(tx-cx)*.08; cy+=(ty-cy)*.08;
+  root.style.setProperty('--px',cx.toFixed(4)); root.style.setProperty('--py',cy.toFixed(4));
+  requestAnimationFrame(tick);
+}
+if(!reduce) tick();
+
+/* embers: gold sparks rising */
+const cv=document.getElementById('embers'), ctx=cv.getContext('2d');
+let W,H,dpr,parts=[];
+function size(){dpr=Math.min(devicePixelRatio||1,2); W=cv.clientWidth; H=cv.clientHeight; cv.width=W*dpr; cv.height=H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0)}
+function spawn(p,init){p.x=Math.random()*W; p.y=init?Math.random()*H:H+10; p.r=Math.random()*1.8+.6; p.v=Math.random()*.5+.25;
+  p.d=Math.random()*Math.PI*2; p.a=Math.random()*.6+.4; return p}
+function frame(){
+  ctx.clearRect(0,0,W,H);
+  for(const p of parts){
+    p.y-=p.v; p.d+=.01; p.x+=Math.sin(p.d)*.35;
+    const f=p.a*(.75+.25*Math.sin(p.d*6)) * Math.min(1,p.y/(H*.25));
+    const g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.r*5);
+    g.addColorStop(0,`rgba(255,226,160,${f})`); g.addColorStop(1,'rgba(255,170,70,0)');
+    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(p.x,p.y,p.r*5,0,7); ctx.fill();
+    if(p.y<-10) spawn(p,false);
+  }
+  if(!document.hidden) requestAnimationFrame(frame); else setTimeout(()=>requestAnimationFrame(frame),500);
+}
+if(!reduce){size(); addEventListener('resize',size); parts=Array.from({length:70},()=>spawn({},true)); frame();}
+</script>
+</body>
+</html>
