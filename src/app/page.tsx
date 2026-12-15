@@ -28,6 +28,17 @@ const ConnectWalletButton = dynamic(
   { ssr: false, loading: () => <div className="connect-slot" aria-hidden="true" /> },
 );
 
+function CoinGeckoCredit() {
+  return (
+    <p className="cg-attr">
+      Data provided by{" "}
+      <a href="https://www.coingecko.com" target="_blank" rel="noopener">
+        CoinGecko
+      </a>
+    </p>
+  );
+}
+
 function shortMint(mint: string): string {
   if (mint.length <= 12) return mint;
   return `${mint.slice(0, 4)}…${mint.slice(-4)}`;
@@ -396,11 +407,11 @@ export default function HomePage() {
                 <i className="c tr" />
                 <i className="c bl" />
                 <i className="c br" />
-                <div className="z1 t-title">{scanned ? "Appraisal" : "How an appraisal reads"}</div>
+                <div className="z1 t-title">{scanned ? "Appraisal" : "Example: how an appraisal reads"}</div>
 
                 {scanned ? (
                   rows.length === 0 ? (
-                    <p className="hint">No tokens with a balance.</p>
+                    <p className="hint">No tokens found in this wallet.</p>
                   ) : (
                     <div>
                       <p className="z2 summary">
@@ -474,6 +485,7 @@ export default function HomePage() {
                           ) : null}
                         </div>
                       ) : null}
+                      <CoinGeckoCredit />
                     </div>
                   )
                 ) : (
@@ -491,6 +503,7 @@ export default function HomePage() {
                         <span className="real">$41</span>
                       </div>
                     </div>
+                    <p className="example-note">Illustrative numbers, not live data.</p>
                     <div className="z2 truth">
                       <div className="bar" role="img" aria-label="Real value is 12% of the shadow">
                         <span style={{ width: "12%" }} />
@@ -498,6 +511,7 @@ export default function HomePage() {
                       <span className="pct">88% illusion</span>
                       <span className="tag parts">Sell in parts</span>
                     </div>
+                    <CoinGeckoCredit />
                   </div>
                 )}
               </article>
@@ -516,7 +530,14 @@ export default function HomePage() {
               <Image src="/logos/coingecko.png" alt="CoinGecko" width={200} height={200} />
             </a>
           </div>
-          <div>Data by Coingecko API · Quotes are estimates and may change before you sign.</div>
+          <div>
+            Data provided by{" "}
+            <a className="cg-link" href="https://www.coingecko.com" target="_blank" rel="noopener">
+              CoinGecko
+            </a>
+            {" · "}
+            Quotes are estimates and may change before you sign.
+          </div>
         </footer>
       </div>
     </>

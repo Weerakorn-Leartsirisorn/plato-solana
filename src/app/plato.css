@@ -171,6 +171,10 @@ main{display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr); gap:c
 .summary{margin-top:16px; font-size:22px; line-height:1.35}
 .summary .shadow{font-size:1.1em} .summary .real{font-size:1.25em}
 .phantom-note{margin:4px 0 0; font-size:14px; line-height:1.35; color:var(--muted)}
+.example-note{margin:-6px 0 14px; font-size:13px; color:var(--muted)}
+.cg-attr{margin-top:16px; font-size:13px; line-height:1.4; color:var(--muted)}
+.cg-attr a,.cg-link{color:inherit; text-decoration:underline}
+.cg-attr a:focus-visible,.cg-link:focus-visible{outline:2px solid var(--gold-hi); outline-offset:3px}
 .list{margin-top:18px; max-height:300px; overflow:auto; padding-right:6px; scrollbar-width:thin; scrollbar-color:rgba(232,190,110,.5) transparent; -webkit-mask-image:linear-gradient(180deg,#000 0%,#000 calc(100% - 28px),transparent 100%); mask-image:linear-gradient(180deg,#000 0%,#000 calc(100% - 28px),transparent 100%)}
 .list::-webkit-scrollbar{width:6px}
 .list::-webkit-scrollbar-track{background:transparent}

@@ -4,7 +4,7 @@
 
 Plato is a Solana web app for everyday token holders. Paste an address or connect a wallet, and Plato appraises every token in it: what the wallet *shows* it is worth, and what it would *actually sell for* right now.
 
-- Live app: TODO
+- Live app: https://plato-solana.vercel.app/
 - Demo video: TODO
 - Track: Consumer Apps · Long Tail Hackathon (Superteam × CoinGecko)
 
@@ -33,6 +33,31 @@ Example (Solana incinerator address `1nc1nerator11111111111111111111111111111111
 
 > Your wallet shows **$120,596**. Right now, it would sell for **$24,656**.
 > 82 items have phantom prices and were left out.
+
+## Screenshots
+
+![Plato home](docs/screenshots/hero.png)
+![Appraisal results](docs/screenshots/results.png)
+![Truth bars and options](docs/screenshots/rows.png)
+
+## How CoinGecko API is used
+
+CoinGecko is Plato's source of truth for the **Shadow** side: what a token is listed at.
+
+- **Onchain token data by mint address** (`/onchain/networks/solana/tokens/...`, batched for many addresses): name, symbol, USD price, total liquidity (reserve in USD) and 24h change for every token in the wallet. This is what lets Plato price long-tail tokens that have no listed coin page, straight from their DEX pools.
+- **Fallback pricing**: if a token has no `price_usd`, Plato uses its top pool's price, then the onchain simple token price endpoint.
+- **Phantom-price detection**: Plato compares each holding's listed value with the token's liquidity from CoinGecko. If the holding is worth more than 10× everything in its pools, it's flagged as a phantom price and left out of the totals.
+- Called only from server routes with the key in `COINGECKO_DEMO_API_KEY` (Demo plan). Every screen showing this data carries "Data provided by CoinGecko" with a link.
+
+## How Solana is used
+
+- **Reading the wallet onchain**: `getParsedTokenAccountsByOwner` over a Helius mainnet RPC, for both the Token Program and Token-2022, returns every SPL token account and its raw balance. Raw amounts are handled as BigInt.
+- **Wallet connection**: Solana Wallet Adapter (Wallet Standard), so Phantom, MetaMask's Solana accounts and other Solana wallets can connect. Users can also paste any address.
+- **Real value from Solana liquidity**: Jupiter, Solana's swap aggregator, returns a live quote for selling the full held amount of each token into USDC across Solana DEXes. That quote is the **Real** value.
+
+## Built during the hackathon
+
+Plato is a new project. All code was written during the Long Tail build window (December 2026).
 
 ## How it works
 
@@ -83,6 +108,4 @@ SOLANA_RPC_URL=   # Helius mainnet URL
 
 ## Credits
 
-Data by CoinGecko API. Built on Solana. Quotes by Jupiter.
-
-Team: TODO
+Data provided by [CoinGecko](https://www.coingecko.com). Built on [Solana](https://solana.com). Quotes by [Jupiter](https://jup.ag).
