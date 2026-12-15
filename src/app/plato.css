@@ -199,7 +199,11 @@ footer{display:flex; flex-wrap:wrap; gap:10px 28px; align-items:center; justify-
 .logo-link{display:flex; align-items:center; opacity:.85; line-height:0}
 .logo-link:hover{opacity:1}
 .logo-link:focus-visible{outline:2px solid var(--gold-hi); outline-offset:3px}
-.partners img{height:22px; width:22px; display:block; border-radius:50%; object-fit:cover}
+.partners .logo-link img{height:22px; width:22px; display:block; border-radius:50%; object-fit:cover}
+.cg-brand{display:inline-flex; align-items:center; flex-wrap:wrap; gap:8px; font-family:Alegreya,Georgia,serif; font-size:14px; line-height:1; color:var(--muted); text-decoration:none}
+.cg-brand:focus-visible{outline:2px solid var(--gold-hi); outline-offset:3px}
+.partners .cg-logo{height:24px; width:auto; max-width:none; display:block; border-radius:0; object-fit:contain; opacity:.9; background:transparent; filter:none}
+.cg-brand:hover .cg-logo{opacity:1}
 .logo-divider{width:1px; height:18px; flex:none; background:rgba(232,190,110,.3)}
 .ph{font-style:italic; padding:1px 8px; border:1px dashed rgba(232,190,110,.5); color:var(--gold-hi)}
 
@@ -211,6 +215,8 @@ footer{display:flex; flex-wrap:wrap; gap:10px 28px; align-items:center; justify-
   .vals .real{font-size:56px}
   footer{flex-direction:column; align-items:center; justify-content:center; text-align:center}
   .partners{justify-content:center; flex-wrap:wrap}
+  .cg-brand{justify-content:center}
+  .partners .cg-logo{height:20px}
 }
 @media (prefers-reduced-motion:reduce){
   .bg,.stars,.rays,.fog,.title,.title-logo,.float,.ask::before,.shadow,.real.arrive{animation:none}

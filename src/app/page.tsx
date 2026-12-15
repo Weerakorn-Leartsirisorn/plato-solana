@@ -526,8 +526,15 @@ export default function HomePage() {
               <Image src="/logos/solana.png" alt="Solana" width={1200} height={1200} />
             </a>
             <span className="logo-divider" aria-hidden="true" />
-            <a className="logo-link" href="https://www.coingecko.com" target="_blank" rel="noopener">
-              <Image src="/logos/coingecko.png" alt="CoinGecko" width={200} height={200} />
+            <a className="cg-brand" href="https://www.coingecko.com" target="_blank" rel="noopener">
+              <span>On-chain data provided by</span>
+              <Image
+                className="cg-logo"
+                src="/logos/coingecko-api-dark.png"
+                alt="CoinGecko API"
+                width={2000}
+                height={363}
+              />
             </a>
           </div>
           <div>
