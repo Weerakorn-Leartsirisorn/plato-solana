@@ -27,6 +27,7 @@ export type TokenRow = {
   shadowValue: number | null;
   liquidityUsd: number | null;
   change24h: number | null;
+  phantom: boolean;
 };
 
 export function tokenBatchUrl(addresses: string[]): string {
@@ -179,11 +180,26 @@ export function withSimplePrices(quotes: MarketQuote[], body: unknown): MarketQu
   });
 }
 
+// A listed value is phantom when the pool holds less than a tenth of it.
+export function isPhantomPrice(shadowValue: number | null, liquidityUsd: number | null): boolean {
+  if (shadowValue === null || !Number.isFinite(shadowValue)) return false;
+  if (liquidityUsd === null || !Number.isFinite(liquidityUsd)) return shadowValue > 1_000_000;
+  return shadowValue > 10 * liquidityUsd;
+}
+
+function rowRank(row: TokenRow): number {
+  if (row.shadowValue === null) return 2;
+  if (row.phantom) return 1;
+  return 0;
+}
+
 export function tokenRows(holdings: Holding[], quotes: MarketQuote[]): TokenRow[] {
   const quoteByMint = new Map(quotes.map((quote) => [quote.mint, quote]));
   const rows = holdings.map((holding) => {
     const quote = quoteByMint.get(holding.mint);
     const priceUsd = quote?.priceUsd ?? null;
+    const shadowValue = priceUsd === null ? null : holding.amount * priceUsd;
+    const liquidityUsd = quote?.liquidityUsd ?? null;
     return {
       mint: holding.mint,
       amount: holding.amount,
@@ -191,16 +207,17 @@ export function tokenRows(holdings: Holding[], quotes: MarketQuote[]): TokenRow[
       name: quote?.name ?? null,
       symbol: quote?.symbol ?? null,
       priceUsd,
-      shadowValue: priceUsd === null ? null : holding.amount * priceUsd,
-      liquidityUsd: quote?.liquidityUsd ?? null,
+      shadowValue,
+      liquidityUsd,
       change24h: quote?.change24h ?? null,
+      phantom: isPhantomPrice(shadowValue, liquidityUsd),
     };
   });
 
   rows.sort((left, right) => {
-    if (left.shadowValue === null && right.shadowValue === null) return left.mint.localeCompare(right.mint);
-    if (left.shadowValue === null) return 1;
-    if (right.shadowValue === null) return -1;
+    const rank = rowRank(left) - rowRank(right);
+    if (rank !== 0) return rank;
+    if (left.shadowValue === null || right.shadowValue === null) return left.mint.localeCompare(right.mint);
     if (left.shadowValue !== right.shadowValue) return right.shadowValue - left.shadowValue;
     return left.mint.localeCompare(right.mint);
   });

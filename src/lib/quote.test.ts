@@ -6,6 +6,8 @@ import {
   QUOTE_GAP_MS,
   USDC_MINT,
   mintsToAppraise,
+  formatRowUsd,
+  formatTokenAmount,
   formatUsd,
   illusionPercent,
   interpretJupiter,
@@ -45,9 +47,14 @@ describe("optionTag", () => {
   it("follows the illusion bands", () => {
     assert.equal(illusionPercent(100, 95), 5);
     assert.equal(optionTag({ known: true, shadow: 100, real: 95, noRoute: false }).className, "sell");
-    assert.equal(optionTag({ known: true, shadow: 100, real: 70, noRoute: false }).className, "parts");
-    assert.equal(optionTag({ known: true, shadow: 100, real: 40, noRoute: false }).className, "keep");
-    assert.equal(optionTag({ known: true, shadow: 100, real: 5, noRoute: false }).label, "Burn (no buyers)");
+    assert.equal(optionTag({ known: true, shadow: 100, real: 90, noRoute: false }).className, "parts");
+    assert.equal(optionTag({ known: true, shadow: 100, real: 10, noRoute: false }).className, "parts");
+    assert.equal(optionTag({ known: true, shadow: 100, real: 40, noRoute: false }).className, "parts");
+    assert.equal(optionTag({ known: true, shadow: 160, real: 8, noRoute: false }).label, "Keep / Watch");
+    assert.equal(optionTag({ known: true, shadow: 10, real: 0.5, noRoute: false }).label, "Keep / Watch");
+    assert.equal(optionTag({ known: true, shadow: 100, real: 0.49, noRoute: false }).label, "Burn (no buyers)");
+    assert.equal(optionTag({ known: true, shadow: 100, real: 5, noRoute: false }).label, "Keep / Watch");
+    assert.equal(optionTag({ known: true, shadow: 100, real: 95, noRoute: true }).className, "burn");
     assert.equal(optionTag({ known: true, shadow: 100, real: null, noRoute: true }).className, "burn");
     assert.equal(optionTag({ known: false, shadow: null, real: null, noRoute: true }).className, "burn");
   });
@@ -62,6 +69,20 @@ describe("optionTag", () => {
     assert.equal(formatUsd(1234.5), "$1,234.50");
     assert.equal(formatUsd(0.42), "$0.42");
     assert.equal(formatUsd(0.009), "< $0.01");
+    assert.equal(formatUsd(1_200_000), "$1.2M");
+    assert.equal(formatUsd(48_700_000_000), "$48.7B");
+    assert.equal(formatUsd(605_300_000_000_000), "$605.3T");
+    assert.equal(formatUsd(1e15), `$${new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(1e15)}`);
+    assert.equal(formatUsd(1e15 + 1), "> $1Q");
+    assert.equal(formatRowUsd(65_366.93), "$65.4K");
+    assert.equal(formatRowUsd(1_200_000), "$1.2M");
+    assert.equal(formatRowUsd(1_012.41), "$1,012.41");
+    assert.equal(formatRowUsd(9_999.99), "$9,999.99");
+    assert.equal(formatTokenAmount(5_500_000_000), "5.5B");
+    assert.equal(formatTokenAmount(240_100_000_000), "240.1B");
+    assert.equal(formatTokenAmount(80_000_000_000_000), "80T");
+    assert.equal(formatTokenAmount(1_012.416), "1,012.42");
+    assert.equal(formatTokenAmount(50), "50");
     assert.equal(isDustValue(0.009, 0.001), true);
     assert.equal(isDustValue(2, 0.001), false);
   });

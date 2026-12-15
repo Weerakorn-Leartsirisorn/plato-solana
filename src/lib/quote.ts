@@ -61,12 +61,51 @@ export function illusionPercent(shadow: number | null, real: number | null): num
   return Math.min(100, Math.max(0, raw));
 }
 
+const compactUsd = new Intl.NumberFormat("en-US", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+function signedCompact(sign: string, abs: number): string {
+  return `${sign}$${compactUsd.format(abs)}`;
+}
+
+function signedCents(sign: string, abs: number): string {
+  return `${sign}$${abs.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
 export function formatUsd(value: number | null): string {
   if (value === null || !Number.isFinite(value)) return "—";
   const abs = Math.abs(value);
   if (abs > 0 && abs < 0.01) return "< $0.01";
   const sign = value < 0 ? "-" : "";
-  return `${sign}$${abs.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (abs > 1e15) return `${sign}> $1Q`;
+  if (abs >= 1_000_000) return signedCompact(sign, abs);
+  return signedCents(sign, abs);
+}
+
+// Row amounts switch to compact at $10,000 so $65,366.93 reads $65.4K.
+export function formatRowUsd(value: number | null): string {
+  if (value === null || !Number.isFinite(value)) return "—";
+  const abs = Math.abs(value);
+  if (abs > 0 && abs < 0.01) return "< $0.01";
+  const sign = value < 0 ? "-" : "";
+  if (abs > 1e15) return `${sign}> $1Q`;
+  if (abs >= 10_000) return signedCompact(sign, abs);
+  return signedCents(sign, abs);
+}
+
+const compactAmount = new Intl.NumberFormat("en-US", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+export function formatTokenAmount(amount: number): string {
+  if (!Number.isFinite(amount)) return "—";
+  const abs = Math.abs(amount);
+  const sign = amount < 0 ? "-" : "";
+  if (abs >= 10_000) return `${sign}${compactAmount.format(abs)}`;
+  return `${sign}${abs.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 }
 
 export function isDustValue(shadow: number | null, real: number | null): boolean {
@@ -85,15 +124,13 @@ export function optionTag(input: {
   real: number | null;
   noRoute: boolean;
 }): OptionTag {
-  const noPrice = input.shadow === null || input.shadow <= 0;
-  if ((!input.known && noPrice && input.noRoute) || input.noRoute) {
+  if (input.noRoute || input.real === null || input.real < 0.5) {
     return { label: "Burn (no buyers)", className: "burn" };
   }
   const illusion = illusionPercent(input.shadow, input.real);
   if (illusion === null) return { label: "Burn (no buyers)", className: "burn" };
-  if (illusion > 90) return { label: "Burn (no buyers)", className: "burn" };
   if (illusion < 10) return { label: "Sell", className: "sell" };
-  if (illusion <= 50) return { label: "Sell in parts", className: "parts" };
+  if (illusion <= 90) return { label: "Sell in parts", className: "parts" };
   return { label: "Keep / Watch", className: "keep" };
 }
 

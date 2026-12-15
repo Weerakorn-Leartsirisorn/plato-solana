@@ -6,6 +6,7 @@ import {
   COINGECKO_BATCH_SIZE,
   quotesFromTokenResponse,
   tokenBatchUrl,
+  isPhantomPrice,
   tokenRows,
   withSimplePrices,
 } from "./market";
@@ -114,6 +115,17 @@ describe("quotesFromTokenResponse", () => {
   });
 });
 
+describe("isPhantomPrice", () => {
+  it("flags a listed value more than ten times the pool, or a huge value with no pool", () => {
+    assert.equal(isPhantomPrice(100, 9), true);
+    assert.equal(isPhantomPrice(100, 10), false);
+    assert.equal(isPhantomPrice(1_000_000, null), false);
+    assert.equal(isPhantomPrice(1_000_001, null), true);
+    assert.equal(isPhantomPrice(null, null), false);
+    assert.equal(isPhantomPrice(50, null), false);
+  });
+});
+
 describe("tokenRows", () => {
   it("sets shadow value to amount times price and sorts highest first", () => {
     const rows = tokenRows(
@@ -155,6 +167,61 @@ describe("tokenRows", () => {
         ["high", 16],
         ["low", 10],
         ["none", null],
+      ],
+    );
+    assert.equal(rows.every((row) => row.phantom === false), true);
+  });
+
+  it("lists real prices, then phantom prices, then unidentified tokens", () => {
+    const rows = tokenRows(
+      [holding("ghost", 1), holding("real", 4), holding("none", 9), holding("pool", 2)],
+      [
+        {
+          mint: "ghost",
+          known: true,
+          name: "Ghost",
+          symbol: "GHOST",
+          priceUsd: 2_000_000,
+          liquidityUsd: null,
+          change24h: null,
+        },
+        {
+          mint: "real",
+          known: true,
+          name: "Real",
+          symbol: "REAL",
+          priceUsd: 3,
+          liquidityUsd: 100,
+          change24h: null,
+        },
+        {
+          mint: "none",
+          known: false,
+          name: null,
+          symbol: null,
+          priceUsd: null,
+          liquidityUsd: null,
+          change24h: null,
+        },
+        {
+          mint: "pool",
+          known: true,
+          name: "Pool",
+          symbol: "POOL",
+          priceUsd: 40,
+          liquidityUsd: 1,
+          change24h: null,
+        },
+      ],
+    );
+
+    assert.deepEqual(
+      rows.map((row) => [row.mint, row.phantom, row.shadowValue]),
+      [
+        ["real", false, 12],
+        ["ghost", true, 2_000_000],
+        ["pool", true, 80],
+        ["none", false, null],
       ],
     );
   });

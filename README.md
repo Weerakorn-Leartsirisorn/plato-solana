@@ -1,36 +1,88 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Plato
 
-## Getting Started
+**Your wallet shows shadows. Plato shows what's real.**
 
-First, run the development server:
+Plato is a Solana web app for everyday token holders. Paste an address or connect a wallet, and Plato appraises every token in it: what the wallet *shows* it is worth, and what it would *actually sell for* right now.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- Live app: TODO
+- Demo video: TODO
+- Track: Consumer Apps · Long Tail Hackathon (Superteam × CoinGecko)
+
+---
+
+## The problem
+
+Most Solana wallets are full of long-tail tokens: airdrops, old memecoins, tokens someone sent without asking. Wallets show a price for many of them, but that price comes from tiny pools. Try to sell, and the money isn't there.
+
+Holders can't tell which tokens are worth something, which are slowly dying, and which can't be sold at all.
+
+## What Plato does
+
+For every token in a wallet, Plato shows:
+
+| | Meaning |
+|---|---|
+| **Shadow** | Amount held × listed price. What the wallet shows. |
+| **Real** | What selling the full amount into USDC would return right now, from a live quote. |
+| **Truth bar** | Real as a share of Shadow. Full bar = the price is real. Empty bar = it's an illusion. |
+| **Option** | Sell · Sell in parts · Keep / Watch · Burn (no buyers). Options, not advice. |
+
+It also flags **phantom prices**: tokens whose listed value is more than 10× the liquidity in their pools. They can never be sold at that price, so Plato leaves them out of the totals and says so.
+
+Example (Solana incinerator address `1nc1nerator11111111111111111111111111111111`):
+
+> Your wallet shows **$120,596**. Right now, it would sell for **$24,656**.
+> 82 items have phantom prices and were left out.
+
+## How it works
+
+```
+Wallet address
+   │
+   ├─ Solana RPC (Helius) ── getParsedTokenAccountsByOwner (Token + Token-2022)
+   │
+   ├─ CoinGecko API (onchain DEX endpoints) ── price, liquidity, 24h change per mint
+   │        → Shadow value, phantom-price check
+   │
+   └─ Jupiter Swap API ── quote: sell the full held amount → USDC
+            → Real value, Illusion %, Option
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- Long-tail coverage comes from CoinGecko's onchain endpoints, which look tokens up by mint address, not just listed coins.
+- Quotes run one at a time within Jupiter's free rate limit; the largest 15 holdings are appraised first.
+- Raw amounts use BigInt so very large balances don't lose precision.
+- All API calls go through Next.js server routes. No keys reach the browser.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Safety
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- **Non-custodial.** Plato never holds funds or keys. Any transaction is signed by the user in their own wallet.
+- **Estimates.** Quotes can change before signing; the app says so on every result.
+- **No advice.** Labels are options based on liquidity, not recommendations.
 
-## Learn More
+## Tech
 
-To learn more about Next.js, take a look at the following resources:
+Next.js (App Router) · TypeScript · @solana/web3.js · Solana Wallet Adapter · CoinGecko API (Demo plan) · Jupiter Swap API · Helius RPC · Vercel
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Run locally
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+git clone TODO
+cd plato-solana
+npm install
+cp .env.example .env.local   # then fill in the keys
+npm run dev
+```
 
-## Deploy on Vercel
+`.env.local`:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```
+COINGECKO_DEMO_API_KEY=
+JUPITER_API_KEY=
+SOLANA_RPC_URL=   # Helius mainnet URL
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Credits
+
+Data by CoinGecko API. Built on Solana. Quotes by Jupiter.
+
+Team: TODO

@@ -11,6 +11,8 @@ import { isHoldingList, type Holding } from "@/lib/holdings";
 import { isMarketQuoteList, tokenRows, type MarketQuote, type TokenRow } from "@/lib/market";
 import {
   USDC_MINT,
+  formatRowUsd,
+  formatTokenAmount,
   formatUsd,
   illusionPercent,
   isDustValue,
@@ -31,22 +33,18 @@ function shortMint(mint: string): string {
   return `${mint.slice(0, 4)}…${mint.slice(-4)}`;
 }
 
-function formatAmount(amount: number): string {
-  return amount.toLocaleString("en-US", { maximumFractionDigits: 9 });
-}
-
 function shadowTotal(rows: TokenRow[]): number | null {
-  const valued = rows.filter((row) => row.shadowValue !== null);
-  if (valued.length === 0) return null;
+  const valued = rows.filter((row) => !row.phantom && row.shadowValue !== null);
+  if (valued.length === 0) return rows.some((row) => row.phantom) ? 0 : null;
   return valued.reduce((sum, row) => sum + (row.shadowValue ?? 0), 0);
 }
 
 function realTotal(rows: TokenRow[], sales: Record<string, Sale>): number | null {
   const quoted = new Set(mintsToAppraise(rows.map((row) => row.mint)));
-  if (quoted.size === 0) return 0;
+  const counted = rows.filter((row) => quoted.has(row.mint) && !row.phantom);
+  if (counted.length === 0) return 0;
   let sum = 0;
-  for (const row of rows) {
-    if (!quoted.has(row.mint)) continue;
+  for (const row of counted) {
     const sale = sales[row.mint];
     if (!sale || sale.state === "wait") return null;
     if (row.shadowValue !== null && sale.realValue !== null) sum += sale.realValue;
@@ -309,20 +307,23 @@ export default function HomePage() {
     return (
       <div className="row" key={row.mint} title={row.mint}>
         <div className="nm">
-          {row.known ? (row.name ?? row.symbol ?? "Unidentified item") : "Unidentified item"}
+          <span className="nm-name">
+            {row.known ? (row.name ?? row.symbol ?? "Unidentified item") : "Unidentified item"}
+          </span>
           <small>
-            {row.known && row.symbol ? row.symbol : shortMint(row.mint)} · {formatAmount(row.amount)}
+            {row.known && row.symbol ? row.symbol : shortMint(row.mint)} · {formatTokenAmount(row.amount)}
           </small>
         </div>
         <div className="n">
-          <span className="shadow">{formatUsd(row.shadowValue)}</span>
+          <span className="shadow">{formatRowUsd(row.shadowValue)}</span>
+          {row.phantom ? <small className="phantom-label">phantom price</small> : null}
         </div>
         <div className="n">
           {pending ? (
             <span>…</span>
           ) : (
             <span className="real arrive" key={`${row.mint}-real`}>
-              {formatUsd(real)}
+              {formatRowUsd(real)}
             </span>
           )}
         </div>
@@ -408,8 +409,14 @@ export default function HomePage() {
                         <span className={shownReal === null ? undefined : "real arrive"}>
                           {shownReal === null ? "…" : formatUsd(shownReal)}
                         </span>
-                        .
+                        {shownReal === null ? null : "."}
                       </p>
+                      {rows.some((row) => row.phantom) ? (
+                        <p className="phantom-note">
+                          {rows.filter((row) => row.phantom).length} items have phantom prices: their pools hold far
+                          less than their listed value, so they were left out.
+                        </p>
+                      ) : null}
                       {quoting ? <p className="hint">Appraising {quoting.current} of {quoting.total}…</p> : null}
                       <div className="z1 list">{mainRows?.map((row) => renderRow(row))}</div>
                       {dustRows && dustRows.length > 0 ? (
@@ -440,14 +447,17 @@ export default function HomePage() {
                               {skippedRows.map((row) => (
                                 <div className="row" key={row.mint} title={row.mint}>
                                   <div className="nm">
-                                    {row.known ? (row.name ?? row.symbol ?? "Unidentified item") : "Unidentified item"}
+                                    <span className="nm-name">
+                                      {row.known ? (row.name ?? row.symbol ?? "Unidentified item") : "Unidentified item"}
+                                    </span>
                                     <small>
                                       {row.known && row.symbol ? row.symbol : shortMint(row.mint)} ·{" "}
-                                      {formatAmount(row.amount)}
+                                      {formatTokenAmount(row.amount)}
                                     </small>
                                   </div>
                                   <div className="n">
-                                    <span className="shadow">{formatUsd(row.shadowValue)}</span>
+                                    <span className="shadow">{formatRowUsd(row.shadowValue)}</span>
+                                    {row.phantom ? <small className="phantom-label">phantom price</small> : null}
                                   </div>
                                   <div className="n">
                                     <span className="real">—</span>

@@ -170,6 +170,7 @@ main{display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr); gap:c
 
 .summary{margin-top:16px; font-size:22px; line-height:1.35}
 .summary .shadow{font-size:1.1em} .summary .real{font-size:1.25em}
+.phantom-note{margin:4px 0 0; font-size:14px; line-height:1.35; color:var(--muted)}
 .list{margin-top:18px; max-height:300px; overflow:auto; padding-right:6px; scrollbar-width:thin; scrollbar-color:rgba(232,190,110,.5) transparent; -webkit-mask-image:linear-gradient(180deg,#000 0%,#000 calc(100% - 28px),transparent 100%); mask-image:linear-gradient(180deg,#000 0%,#000 calc(100% - 28px),transparent 100%)}
 .list::-webkit-scrollbar{width:6px}
 .list::-webkit-scrollbar-track{background:transparent}
@@ -177,9 +178,12 @@ main{display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr); gap:c
 .row .pct{font-size:13px; color:var(--muted)}
 .dust-toggle{font:inherit; font-size:15px; color:var(--muted); background:transparent; border:0; padding:11px 0; cursor:pointer; width:100%; text-align:left}
 .dust-toggle:focus-visible{outline:2px solid var(--gold-hi); outline-offset:3px}
-.row{display:grid; grid-template-columns:minmax(0,1fr) 70px 70px 76px; gap:12px; align-items:center; padding:11px 0; border-top:1px solid rgba(232,190,110,.18)}
-.row .nm{font-weight:700; font-size:17px; line-height:1.15} .row .nm small{display:block; font-weight:400; font-size:13px; color:var(--muted)}
-.row .n{text-align:right; font-size:17px}
+.row{display:grid; grid-template-columns:minmax(0,1fr) 112px 112px 76px; gap:12px; align-items:center; padding:11px 0; border-top:1px solid rgba(232,190,110,.18)}
+.row .nm{font-weight:700; font-size:17px; line-height:1.15; min-width:0} .row .nm small{display:block; font-weight:400; font-size:13px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.row .nm-name{display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden}
+.row .n{width:112px; text-align:right; font-size:17px; white-space:nowrap}
+.row .n .shadow,.row .n .real,.row .phantom-label{display:block; white-space:nowrap; text-align:right}
+.phantom-label{font-size:12px; font-weight:400; color:var(--muted)}
 .row .real{text-shadow:0 0 10px rgba(95,227,181,.5)}
 .row .shadow,.summary .shadow{color:#B3A3C4; filter:blur(.6px); opacity:1}
 .row .meta{grid-column:1/-1; display:flex; gap:12px; align-items:center}
