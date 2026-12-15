@@ -1,9 +1,12 @@
 // Turns parsed token accounts into balances. No network calls live here.
 
+export const MAX_TOKEN_ACCOUNTS = 300;
+
 export type Holding = {
   mint: string;
   amount: number;
   decimals: number;
+  rawAmount: string;
 };
 
 export type ParsedTokenAccount = {
@@ -26,7 +29,7 @@ export type ParsedTokenAccount = {
 
 // UI amount is the raw token balance divided by 10^decimals.
 export function holdingsFromParsedAccounts(accounts: ParsedTokenAccount[]): Holding[] {
-  const totals = new Map<string, { raw: bigint; decimals: number }>();
+  const parsed: { mint: string; raw: bigint; decimals: number; amount: number }[] = [];
 
   for (const account of accounts) {
     const info = account.account?.data?.parsed?.info;
@@ -42,13 +45,27 @@ export function holdingsFromParsedAccounts(accounts: ParsedTokenAccount[]): Hold
       continue;
     }
     if (raw <= BigInt(0)) continue;
+    parsed.push({
+      mint,
+      raw,
+      decimals: tokenAmount.decimals,
+      amount: Number(raw) / 10 ** tokenAmount.decimals,
+    });
+  }
 
-    const existing = totals.get(mint);
+  if (parsed.length > MAX_TOKEN_ACCOUNTS) {
+    parsed.sort((left, right) => right.amount - left.amount);
+    parsed.length = MAX_TOKEN_ACCOUNTS;
+  }
+
+  const totals = new Map<string, { raw: bigint; decimals: number }>();
+  for (const account of parsed) {
+    const existing = totals.get(account.mint);
     if (existing) {
-      existing.raw += raw;
+      existing.raw += account.raw;
       continue;
     }
-    totals.set(mint, { raw, decimals: tokenAmount.decimals });
+    totals.set(account.mint, { raw: account.raw, decimals: account.decimals });
   }
 
   const holdings: Holding[] = [];
@@ -57,6 +74,7 @@ export function holdingsFromParsedAccounts(accounts: ParsedTokenAccount[]): Hold
       mint,
       amount: Number(total.raw) / 10 ** total.decimals,
       decimals: total.decimals,
+      rawAmount: total.raw.toString(),
     });
   }
   return holdings;

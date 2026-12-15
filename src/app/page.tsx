@@ -9,6 +9,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { SceneEffects } from "@/components/SceneEffects";
 import { isHoldingList, type Holding } from "@/lib/holdings";
 import { isMarketQuoteList, tokenRows, type MarketQuote, type TokenRow } from "@/lib/market";
+import {
+  USDC_MINT,
+  formatUsd,
+  illusionPercent,
+  isDustValue,
+  isSellQuoteList,
+  mintsToAppraise,
+  optionTag,
+  truthWidth,
+  type SellQuote,
+} from "@/lib/quote";
 
 const ConnectWalletButton = dynamic(
   () => import("@/components/connect-wallet-button").then((mod) => mod.ConnectWalletButton),
@@ -24,27 +35,26 @@ function formatAmount(amount: number): string {
   return amount.toLocaleString("en-US", { maximumFractionDigits: 9 });
 }
 
-function formatUsd(value: number | null): string {
-  if (value === null) return "—";
-  const abs = Math.abs(value);
-  const digits = abs === 0 || abs >= 1 ? 2 : abs >= 0.000001 ? 6 : 12;
-  return `$${value.toLocaleString("en-US", {
-    minimumFractionDigits: digits === 2 ? 2 : 0,
-    maximumFractionDigits: digits,
-  })}`;
-}
-
 function shadowTotal(rows: TokenRow[]): number | null {
   const valued = rows.filter((row) => row.shadowValue !== null);
   if (valued.length === 0) return null;
   return valued.reduce((sum, row) => sum + (row.shadowValue ?? 0), 0);
 }
 
-function truthWidth(real: number | null, shadow: number | null): string {
-  if (real === null || shadow === null || shadow === 0) return "0%";
-  const pct = Math.min(100, Math.max(0, (real / shadow) * 100));
-  return `${pct}%`;
+function realTotal(rows: TokenRow[], sales: Record<string, Sale>): number | null {
+  const quoted = new Set(mintsToAppraise(rows.map((row) => row.mint)));
+  if (quoted.size === 0) return 0;
+  let sum = 0;
+  for (const row of rows) {
+    if (!quoted.has(row.mint)) continue;
+    const sale = sales[row.mint];
+    if (!sale || sale.state === "wait") return null;
+    if (row.shadowValue !== null && sale.realValue !== null) sum += sale.realValue;
+  }
+  return sum;
 }
+
+type Sale = { state: "wait" | "done"; realValue: number | null; noRoute: boolean };
 
 type ScanResult =
   | { ok: true; holdings: Holding[]; quotes: MarketQuote[] }
@@ -93,6 +103,26 @@ async function loadMarket(mints: string[]): Promise<{ ok: true; quotes: MarketQu
   }
 }
 
+async function loadOneQuote(holding: Holding): Promise<SellQuote> {
+  const missed = { mint: holding.mint, realValue: null, noRoute: true };
+  try {
+    const response = await fetch("/api/quote", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify([{ mint: holding.mint, rawAmount: holding.rawAmount }]),
+      cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
+    });
+    const body: unknown = await response.json();
+    if (!response.ok || !isSellQuoteList(body) || !body[0] || body[0].noRoute || body[0].realValue === null) {
+      return missed;
+    }
+    return body[0];
+  } catch {
+    return missed;
+  }
+}
+
 async function loadScan(address: string): Promise<ScanResult> {
   const holdingsResult = await loadHoldings(address);
   if (!holdingsResult.ok) return holdingsResult;
@@ -111,6 +141,10 @@ export default function HomePage() {
   const [scannedAddress, setScannedAddress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [sales, setSales] = useState<Record<string, Sale>>({});
+  const [quoting, setQuoting] = useState<{ current: number; total: number } | null>(null);
+  const [dustOpen, setDustOpen] = useState(false);
+  const [skippedOpen, setSkippedOpen] = useState(false);
   const [seenWallet, setSeenWallet] = useState<string | null>(null);
   const requestId = useRef(0);
 
@@ -127,6 +161,8 @@ export default function HomePage() {
     if (!result.ok) {
       setHoldings(null);
       setQuotes(null);
+      setSales({});
+      setQuoting(null);
       setScannedAddress(null);
       setError(result.error);
       return;
@@ -134,7 +170,65 @@ export default function HomePage() {
     setHoldings(result.holdings);
     setQuotes(result.quotes);
     setScannedAddress(scanned);
+    setDustOpen(false);
+    setSkippedOpen(false);
     setError(null);
+  }, []);
+
+  const fillSales = useCallback(async (id: number, nextHoldings: Holding[], nextQuotes: MarketQuote[]) => {
+    const ranked = tokenRows(nextHoldings, nextQuotes);
+    const topMints = new Set(mintsToAppraise(ranked.map((row) => row.mint)));
+    const holdingsByMint = new Map(nextHoldings.map((holding) => [holding.mint, holding]));
+    const topHoldings = ranked.flatMap((row) => {
+      if (!topMints.has(row.mint)) return [];
+      const holding = holdingsByMint.get(row.mint);
+      return holding ? [holding] : [];
+    });
+    const initial: Record<string, Sale> = {};
+    for (const holding of topHoldings) {
+      initial[holding.mint] =
+        holding.mint === USDC_MINT
+          ? { state: "done", realValue: holding.amount, noRoute: false }
+          : { state: "wait", realValue: null, noRoute: false };
+    }
+    setSales(initial);
+    const need = topHoldings.filter((holding) => holding.mint !== USDC_MINT);
+    if (need.length === 0) {
+      setQuoting(null);
+      return;
+    }
+    let finished = topHoldings.length - need.length;
+    try {
+      for (let index = 0; index < need.length; index += 1) {
+        if (id !== requestId.current) return;
+        const holding = need[index];
+        if (!holding) continue;
+        setQuoting({ current: finished + 1, total: topHoldings.length });
+        if (index > 0) await new Promise((resolve) => setTimeout(resolve, 1100));
+        if (id !== requestId.current) return;
+        const quote = await loadOneQuote(holding);
+        if (id !== requestId.current) return;
+        setSales((current) => ({
+          ...current,
+          [holding.mint]: { state: "done", realValue: quote.realValue, noRoute: quote.noRoute },
+        }));
+        finished += 1;
+      }
+    } finally {
+      if (id === requestId.current) {
+        setSales((current) => {
+          const next = { ...current };
+          for (const holding of need) {
+            const sale = next[holding.mint];
+            if (!sale || sale.state === "wait") {
+              next[holding.mint] = { state: "done", realValue: null, noRoute: true };
+            }
+          }
+          return next;
+        });
+        setQuoting(null);
+      }
+    }
   }, []);
 
   const scan = useCallback(
@@ -142,22 +236,28 @@ export default function HomePage() {
       const trimmed = nextAddress.trim();
       const id = ++requestId.current;
       if (!trimmed) {
-        setHoldings(null);
-        setQuotes(null);
-        setScannedAddress(null);
-        setError("Paste a wallet address or connect Phantom.");
-        return;
-      }
+      setHoldings(null);
+      setQuotes(null);
+      setSales({});
+      setQuoting(null);
+      setScannedAddress(null);
+      setError("Paste a wallet address or connect Phantom.");
+      return;
+    }
 
-      setLoading(true);
-      setError(null);
-      const result = await loadScan(trimmed);
-      if (id !== requestId.current) return;
-      showResult(result, trimmed);
-      setLoading(false);
-    },
-    [showResult],
-  );
+    setLoading(true);
+    setQuoting(null);
+    setDustOpen(false);
+    setSkippedOpen(false);
+    setError(null);
+    const result = await loadScan(trimmed);
+    if (id !== requestId.current) return;
+    showResult(result, trimmed);
+    setLoading(false);
+    if (result.ok) void fillSales(id, result.holdings, result.quotes);
+  },
+  [fillSales, showResult],
+);
 
   useEffect(() => {
     if (!walletAddress) return;
@@ -167,16 +267,76 @@ export default function HomePage() {
       if (cancelled || id !== requestId.current) return;
       showResult(result, walletAddress);
       setLoading(false);
+      if (result.ok) void fillSales(id, result.holdings, result.quotes);
     });
     return () => {
       cancelled = true;
     };
-  }, [showResult, walletAddress]);
+  }, [fillSales, showResult, walletAddress]);
 
   const rows: TokenRow[] | null = holdings && quotes ? tokenRows(holdings, quotes) : null;
   const shownShadow = rows ? shadowTotal(rows) : null;
+  const shownReal = rows ? realTotal(rows, sales) : null;
 
   const scanned = rows !== null && scannedAddress !== null;
+  const topMints = new Set(mintsToAppraise((rows ?? []).map((row) => row.mint)));
+  const mainRows = rows?.filter((row) => {
+    if (!topMints.has(row.mint)) return false;
+    const sale = sales[row.mint];
+    return !(sale?.state === "done" && isDustValue(row.shadowValue, sale.realValue));
+  });
+  const dustRows = rows?.filter((row) => {
+    if (!topMints.has(row.mint)) return false;
+    const sale = sales[row.mint];
+    return sale?.state === "done" && isDustValue(row.shadowValue, sale.realValue);
+  });
+  const skippedRows = rows?.filter((row) => !topMints.has(row.mint));
+
+  function renderRow(row: TokenRow) {
+    const sale = sales[row.mint];
+    const pending = !sale || sale.state === "wait";
+    const real = pending ? null : sale.realValue;
+    const noRoute = !pending && sale.noRoute;
+    const illusion = pending ? null : illusionPercent(row.shadowValue, real);
+    const tag = pending
+      ? null
+      : optionTag({
+          known: row.known,
+          shadow: row.shadowValue,
+          real,
+          noRoute,
+        });
+    return (
+      <div className="row" key={row.mint} title={row.mint}>
+        <div className="nm">
+          {row.known ? (row.name ?? row.symbol ?? "Unidentified item") : "Unidentified item"}
+          <small>
+            {row.known && row.symbol ? row.symbol : shortMint(row.mint)} · {formatAmount(row.amount)}
+          </small>
+        </div>
+        <div className="n">
+          <span className="shadow">{formatUsd(row.shadowValue)}</span>
+        </div>
+        <div className="n">
+          {pending ? (
+            <span>…</span>
+          ) : (
+            <span className="real arrive" key={`${row.mint}-real`}>
+              {formatUsd(real)}
+            </span>
+          )}
+        </div>
+        <div />
+        <div className="meta">
+          <div className="bar" role="img" aria-label={pending ? "Truth pending" : "Truth"}>
+            <span style={{ width: pending ? "0%" : truthWidth(real, row.shadowValue) }} />
+          </div>
+          {illusion !== null ? <span className="pct">{Math.round(illusion)}% illusion</span> : null}
+          {tag ? <span className={`tag ${tag.className}`}>{tag.label}</span> : null}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <>
@@ -244,32 +404,66 @@ export default function HomePage() {
                     <div>
                       <p className="z2 summary">
                         Your wallet shows <span className="shadow">{formatUsd(shownShadow)}</span>. Right now, it would
-                        sell for <span className="real">{formatUsd(null)}</span>.
+                        sell for{" "}
+                        <span className={shownReal === null ? undefined : "real arrive"}>
+                          {shownReal === null ? "…" : formatUsd(shownReal)}
+                        </span>
+                        .
                       </p>
-                      <div className="z1 list">
-                        {rows.map((row) => (
-                          <div className="row" key={row.mint} title={row.mint}>
-                            <div className="nm">
-                              {row.known ? (row.name ?? row.symbol ?? "Unidentified item") : "Unidentified item"}
-                              <small>
-                                {row.known && row.symbol ? row.symbol : shortMint(row.mint)} · {formatAmount(row.amount)}
-                              </small>
+                      {quoting ? <p className="hint">Appraising {quoting.current} of {quoting.total}…</p> : null}
+                      <div className="z1 list">{mainRows?.map((row) => renderRow(row))}</div>
+                      {dustRows && dustRows.length > 0 ? (
+                        <div>
+                          <button
+                            type="button"
+                            className="dust-toggle"
+                            aria-expanded={dustOpen}
+                            onClick={() => setDustOpen((open) => !open)}
+                          >
+                            Dust ({dustRows.length} items)
+                          </button>
+                          {dustOpen ? <div>{dustRows.map((row) => renderRow(row))}</div> : null}
+                        </div>
+                      ) : null}
+                      {skippedRows && skippedRows.length > 0 ? (
+                        <div>
+                          <button
+                            type="button"
+                            className="dust-toggle"
+                            aria-expanded={skippedOpen}
+                            onClick={() => setSkippedOpen((open) => !open)}
+                          >
+                            Not appraised ({skippedRows.length} more items)
+                          </button>
+                          {skippedOpen ? (
+                            <div>
+                              {skippedRows.map((row) => (
+                                <div className="row" key={row.mint} title={row.mint}>
+                                  <div className="nm">
+                                    {row.known ? (row.name ?? row.symbol ?? "Unidentified item") : "Unidentified item"}
+                                    <small>
+                                      {row.known && row.symbol ? row.symbol : shortMint(row.mint)} ·{" "}
+                                      {formatAmount(row.amount)}
+                                    </small>
+                                  </div>
+                                  <div className="n">
+                                    <span className="shadow">{formatUsd(row.shadowValue)}</span>
+                                  </div>
+                                  <div className="n">
+                                    <span className="real">—</span>
+                                  </div>
+                                  <div />
+                                  <div className="meta">
+                                    <div className="bar" role="img" aria-label="Not appraised">
+                                      <span style={{ width: "0%" }} />
+                                    </div>
+                                  </div>
+                                </div>
+                              ))}
                             </div>
-                            <div className="n">
-                              <span className="shadow">{formatUsd(row.shadowValue)}</span>
-                            </div>
-                            <div className="n">
-                              <span className="real">{formatUsd(null)}</span>
-                            </div>
-                            <div />
-                            <div className="meta">
-                              <div className="bar" role="img" aria-label="Truth">
-                                <span style={{ width: truthWidth(null, row.shadowValue) }} />
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
+                          ) : null}
+                        </div>
+                      ) : null}
                     </div>
                   )
                 ) : (

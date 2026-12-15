@@ -8,7 +8,7 @@ import {
   TOKEN_PROGRAM_ID,
   type TokenAccountReader,
 } from "./fetch-holdings";
-import { holdingsFromParsedAccounts, isHoldingList, type ParsedTokenAccount } from "./holdings";
+import { MAX_TOKEN_ACCOUNTS, holdingsFromParsedAccounts, isHoldingList, type ParsedTokenAccount } from "./holdings";
 
 const WALLET = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 
@@ -52,7 +52,7 @@ describe("holdingsFromParsedAccounts", () => {
       account("MintC", "2500000", 6),
     ]);
 
-    assert.deepEqual(holdings, [{ mint: "MintC", amount: 2.5, decimals: 6 }]);
+    assert.deepEqual(holdings, [{ mint: "MintC", amount: 2.5, decimals: 6, rawAmount: "2500000" }]);
   });
 
   it("adds accounts that share a mint", () => {
@@ -61,7 +61,27 @@ describe("holdingsFromParsedAccounts", () => {
       account("MintA", "3", 0),
     ]);
 
-    assert.deepEqual(holdings, [{ mint: "MintA", amount: 5, decimals: 0 }]);
+    assert.deepEqual(holdings, [{ mint: "MintA", amount: 5, decimals: 0, rawAmount: "5" }]);
+  });
+
+  it("keeps the RPC raw amount string, not a rounded UI amount", () => {
+    const raw = "9007199254740993";
+    const holdings = holdingsFromParsedAccounts([account("Big", raw, 6)]);
+    assert.equal(holdings[0]?.rawAmount, raw);
+    assert.notEqual(holdings[0]?.rawAmount, String(Math.round((Number(raw) / 1_000_000) * 1_000_000)));
+  });
+
+  it("keeps the 300 largest token accounts", () => {
+    const accounts = Array.from({ length: MAX_TOKEN_ACCOUNTS + 1 }, (_, index) =>
+      account(`Mint${index}`, String(index + 1), 0),
+    );
+
+    const holdings = holdingsFromParsedAccounts(accounts);
+    const amounts = holdings.map((holding) => holding.amount);
+
+    assert.equal(holdings.length, MAX_TOKEN_ACCOUNTS);
+    assert.equal(amounts.includes(1), false);
+    assert.equal(Math.min(...amounts), 2);
   });
 
   it("checks a holdings list from the API", () => {
@@ -85,8 +105,8 @@ describe("fetchHoldings", () => {
       [TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID].sort(),
     );
     assert.deepEqual(holdings, [
-      { mint: "ClassicMint", amount: 1, decimals: 0 },
-      { mint: "NextMint", amount: 4, decimals: 0 },
+      { mint: "ClassicMint", amount: 1, decimals: 0, rawAmount: "1" },
+      { mint: "NextMint", amount: 4, decimals: 0, rawAmount: "4" },
     ]);
   });
 
@@ -98,7 +118,7 @@ describe("fetchHoldings", () => {
 
     const holdings = await fetchHoldings(WALLET, reader);
 
-    assert.deepEqual(holdings, [{ mint: "MintA", amount: 10, decimals: 0 }]);
+    assert.deepEqual(holdings, [{ mint: "MintA", amount: 10, decimals: 0, rawAmount: "10" }]);
   });
 
   it("rejects a bad address before calling the RPC", async () => {

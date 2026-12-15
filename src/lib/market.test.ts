@@ -14,7 +14,7 @@ const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 const UNKNOWN = "11111111111111111111111111111111";
 
 function holding(mint: string, amount: number): Holding {
-  return { mint, amount, decimals: 6 };
+  return { mint, amount, decimals: 6, rawAmount: "1" };
 }
 
 describe("quotesFromTokenResponse", () => {
