@@ -5,7 +5,7 @@
 Plato is a Solana web app for everyday token holders. Paste an address or connect a wallet, and Plato appraises every token in it: what the wallet *shows* it is worth, and what it would *actually sell for* right now.
 
 - Live app: https://plato-solana.vercel.app/
-- Demo video: TODO
+- Demo video: https://youtu.be/_W05rxnkZko
 - Track: Consumer Apps · Long Tail Hackathon (Superteam × CoinGecko)
 
 ---
@@ -91,7 +91,7 @@ Next.js (App Router) · TypeScript · @solana/web3.js · Solana Wallet Adapter �
 ## Run locally
 
 ```bash
-git clone TODO
+git clone https://github.com/Weerakorn-Leartsirisorn/plato-solana.git
 cd plato-solana
 npm install
 cp .env.example .env.local   # then fill in the keys
